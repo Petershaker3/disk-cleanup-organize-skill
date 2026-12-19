@@ -1,8 +1,8 @@
 ---
 name: disk-cleanup-organize
-version: 1.1.0
-description: Use when the user asks to free space on a Windows drive, clean up a full partition (e.g. "C: is full", "clean up my disk", "organize E:"), reorganize a messy drive root with mixed files and folders, or safely clean dead shortcuts, uninstalled app leftovers, and stale registry entries. Covers the full workflow: analyze with WizTree, tier findings by safety, clean only with explicit user confirmation, move files between partitions without breaking paths (junctions), categorize a cluttered root, run one elevated batch, run optional read-only remnant scans with mandatory registry backups, and verify integrity afterward. Use alongside disk-space-analyzer (which provides the CSV analysis scripts); this skill covers the decision, move, organize, deep-clean, and verify layers.
-keywords: disk cleanup, free space, organize partition, junction, move files to another drive, full disk, WizTree, disk space, tidy folders, partition organization, cleanup Windows, dead shortcuts, app leftovers, registry cleanup
+version: 1.2.0
+description: Use when the user asks to free space on a Windows drive, clean up a full partition (e.g. "C: is full", "clean up my disk", "organize E:"), reorganize a messy drive root with mixed files and folders, or safely clean dead shortcuts, empty folders, uninstalled app leftovers, and stale registry entries. Covers the full workflow: analyze with WizTree, tier findings by safety, clean only with explicit user confirmation, move files between partitions without breaking paths (junctions), categorize a cluttered root, run one elevated batch, run optional read-only remnant scans with mandatory registry backups, and verify integrity afterward. Use alongside disk-space-analyzer (which provides the CSV analysis scripts); this skill covers the decision, move, organize, deep-clean, and verify layers.
+keywords: disk cleanup, free space, organize partition, junction, move files to another drive, full disk, WizTree, disk space, tidy folders, partition organization, cleanup Windows, dead shortcuts, empty folders, app leftovers, registry cleanup
 ---
 
 # Disk Cleanup & Organize (Windows)
@@ -166,15 +166,17 @@ $dStats = Get-ChildItem -LiteralPath $dirPath -Recurse -File -Force | Measure-Ob
 [pscustomobject]@{ ZipCount=$zStats.Count; ZipBytes=$zStats.Bytes; DirCount=$dStats.Count; DirBytes=$dStats.Sum }
 ```
 
-## Phase B — Deep clean (optional): dead shortcuts, app leftovers & surgical registry
+## Phase B — Deep clean (optional): dead shortcuts, empty folders, app leftovers & surgical registry
 
-For removing broken `.lnk` shortcuts, uninstalled app leftover folders, or
-stale registry references (`Uninstall` ghost entries, dead `Run`/`RunOnce`,
-broken `App Paths`), **read [references/deep-clean-windows.md](references/deep-clean-windows.md)**
+For removing broken `.lnk` shortcuts, empty folders, uninstalled app leftover
+folders, or stale registry references (`Uninstall` ghost entries, dead
+`Run`/`RunOnce`, broken `App Paths`), **read [references/deep-clean-windows.md](references/deep-clean-windows.md)**
 and start with the read-only dry-run scanner:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\scan-remnants.ps1"
+# Optional: scan data drives for empty folders too
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\scan-remnants.ps1" -EmptyRoots 'D:\,E:\' -EmptyMaxDepth 3
 ```
 
 - **Never** run blanket registry cleaners (Microsoft does not support them).

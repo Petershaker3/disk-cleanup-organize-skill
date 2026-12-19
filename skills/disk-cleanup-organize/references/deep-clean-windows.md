@@ -111,6 +111,37 @@ reg import "$env:USERPROFILE\Backups\Registry\<timestamp>\entry_name.reg"
 
 ---
 
+## 4. Empty folders
+
+**Default scan scope:** User `Desktop`, `Documents`, `Downloads` (up to depth
+`3`). Pass `-EmptyRoots 'D:\,E:\'` and `-EmptyMaxDepth 4` to inspect data
+drives safely.
+
+**Mandatory safety guards:**
+- Verify `(Get-ChildItem -LiteralPath $dir -Force).Count -eq 0` so hidden and
+  system files are never missed.
+- Skip `ReparsePoint` (junctions/symlinks) and `System` folders.
+- Skip OS/dev internals (`$RECYCLE.BIN`, `System Volume Information`, `found.*`,
+  `Windows`, `Program Files`, `WindowsApps`, `WpSystem`, `.git`, `node_modules`,
+  `target`, `venv`, `.gradle`, `bin`, `obj`, etc.).
+- **Safety tier:** `🟡 Check first` — some apps expect empty placeholder folders
+  (e.g. `AVD`, `Uploads`, `Logs`, `Templates`), so list paths and `LastWriteTime`
+  and delete **only** after user confirmation.
+
+**Safe deletion (re-verifies emptiness right before deleting):**
+
+```powershell
+foreach ($dir in $approvedEmptyDirs) {
+  if ((Test-Path -LiteralPath $dir) -and
+      -not ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+      @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+    Remove-Item -LiteralPath $dir -Force
+  }
+}
+```
+
+---
+
 ## Common PowerShell pitfall
 
 Inside `try { ... } catch { ... }`, `$_` is replaced by the error record. Always

@@ -2,22 +2,32 @@
 <#
 .SYNOPSIS
     Read-only dry-run scanner for Windows dead shortcuts, potential uninstalled
-    app leftover folders, and surgical dead registry references.
+    app leftover folders, empty folders, and surgical dead registry references.
     NEVER deletes or modifies any file or registry key.
 .PARAMETER MinAgeDays
     Hide AppData/ProgramData folders modified within the last N days (default: 30)
     to avoid flagging active portable/CLI/dev tools.
 .PARAMETER IncludeRecent
     Show recently modified candidate folders as well (overrides MinAgeDays filter).
+.PARAMETER EmptyRoots
+    Comma-separated directories to scan for empty folders (default: Desktop, Documents, Downloads).
+    Example: -EmptyRoots 'D:\,E:\'
+.PARAMETER EmptyMaxDepth
+    Maximum recursion depth when scanning for empty folders (default: 3).
 .PARAMETER TopLeftovers
     Maximum number of candidate leftover folders to display in console output (default: 25).
+.PARAMETER TopEmpty
+    Maximum number of empty folders to display in console output (default: 40).
 .PARAMETER AsJson
     Output structured JSON instead of console tables.
 #>
 param(
     [int]$MinAgeDays = 30,
     [switch]$IncludeRecent,
+    [string]$EmptyRoots = '',
+    [int]$EmptyMaxDepth = 3,
     [int]$TopLeftovers = 25,
+    [int]$TopEmpty = 40,
     [switch]$AsJson
 )
 
@@ -367,17 +377,77 @@ foreach ($apr in $appPathRoots) {
 }
 
 # ==============================================================================
+# 5. EMPTY FOLDERS (Bounded, read-only, skips system/dev/reparse dirs)
+# ==============================================================================
+if ([string]::IsNullOrWhiteSpace($EmptyRoots)) {
+    $emptyRootList = @(
+        [Environment]::GetFolderPath('Desktop'),
+        [Environment]::GetFolderPath('MyDocuments'),
+        (Join-Path $env:USERPROFILE 'Downloads')
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+} else {
+    $emptyRootList = @($EmptyRoots -split ',' | ForEach-Object { $_.Trim().Trim('"').Trim("'") } | Where-Object { $_ })
+}
+
+$emptySkipNames = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+@(
+    '$RECYCLE.BIN','System Volume Information','Windows','Program Files',
+    'Program Files (x86)','ProgramData','WindowsApps','WpSystem','WUDownloadCache',
+    'PerfLogs','Recovery','Config.Msi','MSOCache','Documents and Settings',
+    'node_modules','.git','.svn','.hg','.venv','venv','__pycache__','target',
+    'dist','build','obj','bin','.gradle','.next','.nuxt','AppData'
+) | ForEach-Object { [void]$emptySkipNames.Add($_) }
+
+$emptyFolders = New-Object System.Collections.Generic.List[object]
+$seenEmpty = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+
+function Find-EmptyDirs {
+    param([string]$RootPath, [int]$Depth, [int]$MaxDepth)
+    if ($Depth -gt $MaxDepth) { return }
+    $children = Get-ChildItem -LiteralPath $RootPath -Directory -Force -ErrorAction SilentlyContinue
+    foreach ($d in $children) {
+        if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        if ($d.Attributes -band [IO.FileAttributes]::System) { continue }
+        if ($emptySkipNames.Contains($d.Name)) { continue }
+        if ($d.Name -match '^found\.\d+$') { continue }
+        $path = $d.FullName
+        $allItems = @(Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue)
+        if ($allItems.Count -eq 0) {
+            if ($seenEmpty.Add($path)) {
+                $emptyFolders.Add([pscustomobject]@{
+                    Path      = $path
+                    LastWrite = $d.LastWriteTime.ToString('yyyy-MM-dd')
+                    AgeDays   = [int]((Get-Date) - $d.LastWriteTime).TotalDays
+                })
+            }
+        } elseif ($Depth -lt $MaxDepth) {
+            Find-EmptyDirs -RootPath $path -Depth ($Depth + 1) -MaxDepth $MaxDepth
+        }
+    }
+}
+
+foreach ($er in $emptyRootList) {
+    if ($er -and (Test-Path -LiteralPath $er)) {
+        Find-EmptyDirs -RootPath $er -Depth 1 -MaxDepth $EmptyMaxDepth
+    }
+}
+
+# ==============================================================================
 # REPORT
 # ==============================================================================
 $sortedLeftovers = $leftovers | Sort-Object SizeMB -Descending
+$sortedEmpty = $emptyFolders | Sort-Object AgeDays -Descending
 $report = [pscustomobject]@{
     MinAgeDays       = $MinAgeDays
     IncludeRecent    = [bool]$IncludeRecent
+    EmptyRoots       = $emptyRootList
+    EmptyMaxDepth    = $EmptyMaxDepth
     ScannedShortcuts = $totalShortcuts
     SkippedUnmounted = $skippedUnmounted
     SkippedRecent    = $skippedRecent
     DeadShortcuts    = $deadShortcuts
     Leftovers        = $sortedLeftovers
+    EmptyFolders     = $sortedEmpty
     DeadUninstall    = $deadUninstall
     DeadRun          = $deadRun
     DeadAppPaths     = $deadAppPaths
@@ -392,6 +462,7 @@ Write-Host "=== SUMMARY (READ-ONLY DRY-RUN) ===" -ForegroundColor Cyan
 Write-Host ("Shortcuts scanned   : {0} (skipped unmounted: {1})" -f $totalShortcuts, $skippedUnmounted)
 Write-Host ("Dead shortcuts      : {0}" -f $deadShortcuts.Count)
 Write-Host ("Candidate leftovers : {0} (total: {1:N2} MB; skipped recent <{2}d: {3})" -f $leftovers.Count, (($leftovers | Measure-Object SizeMB -Sum).Sum), $MinAgeDays, $skippedRecent)
+Write-Host ("Empty folders       : {0} (max depth: {1})" -f $emptyFolders.Count, $EmptyMaxDepth)
 Write-Host ("Dead Uninstall      : {0}" -f $deadUninstall.Count)
 Write-Host ("Dead Run/RunOnce    : {0}" -f $deadRun.Count)
 Write-Host ("Dead App Paths      : {0}" -f $deadAppPaths.Count)
@@ -420,4 +491,10 @@ if ($deadRun.Count -gt 0) {
 if ($deadAppPaths.Count -gt 0) {
     Write-Host "`n=== DEAD APP PATHS ===" -ForegroundColor Yellow
     $deadAppPaths | Format-List AppName, KeyPath, Missing
+}
+
+if ($sortedEmpty.Count -gt 0) {
+    Write-Host "`n=== TOP $TopEmpty EMPTY FOLDERS (REVIEW — SOME APPS EXPECT EMPTY DIRS) ===" -ForegroundColor Yellow
+    $sortedEmpty | Select-Object -First $TopEmpty |
+        Format-Table LastWrite, AgeDays, Path -AutoSize
 }

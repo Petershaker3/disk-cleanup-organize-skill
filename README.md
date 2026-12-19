@@ -1,8 +1,8 @@
 # disk-cleanup-organize-skill
 
-> **Version:** `v1.1.0` · [Changelog](CHANGELOG.md) · **English** below · [العربية بالأسفل](#العربية)
+> **Version:** `v1.2.0` · [Changelog](CHANGELOG.md) · **English** below · [العربية بالأسفل](#العربية)
 
-An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Windows partitions** — plus optional **dead shortcuts, app leftovers, and surgical registry cleanup** — compatible with **OpenCode**, **Antigravity**, **Claude Code**, **Codex**, and any agent supporting `~/.agents/skills/`.
+An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Windows partitions** — plus optional **dead shortcuts, empty folders, app leftovers, and surgical registry cleanup** — compatible with **OpenCode**, **Antigravity**, **Claude Code**, **Codex**, and any agent supporting `~/.agents/skills/`.
 
 > **Core principle: organize ≠ delete.**
 > Inspect read-only first, group findings by safety tier, never delete without explicit confirmation, move across partitions with directory junctions so existing paths keep working, update environment variables when relocating dev toolchains, and pass an integrity gate before reporting done.
@@ -29,9 +29,9 @@ An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Wind
 disk-cleanup-organize-skill/
 ├── skills/
 │   └── disk-cleanup-organize/
-│       ├── SKILL.md                         # Core rules, safety tiers, workflow (v1.1.0)
+│       ├── SKILL.md                         # Core rules, safety tiers, workflow (v1.2.0)
 │       ├── references/
-│       │   └── deep-clean-windows.md        # Dead shortcuts, leftovers & surgical registry guide
+│       │   └── deep-clean-windows.md        # Dead shortcuts, empty folders, leftovers & registry guide
 │       └── scripts/
 │           └── scan-remnants.ps1            # Read-only dry-run scanner (never deletes)
 ├── .gitignore
@@ -130,11 +130,14 @@ Once installed, the skill triggers automatically from natural prompts — no sla
 - *"Scan for dead shortcuts, app leftovers, and stale registry keys (dry-run first)."*
 - *"نظّف بارتشن D ورتّبه من غير ما تمسح حاجة إلا بموافقتي."*
 
-### Deep-clean dry-run scanner (`v1.1.0`)
+### Deep-clean dry-run scanner (`v1.2.0`)
 
 ```powershell
 # Read-only scan (hides folders modified in the last 30 days by default)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1"
+
+# Also scan data drives for empty folders (bounded depth)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1" -EmptyRoots 'D:\,E:\' -EmptyMaxDepth 3
 
 # Include recent folders or export JSON
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1" -IncludeRecent -AsJson
@@ -196,9 +199,9 @@ This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PA
 
 # disk-cleanup-organize-skill — بالعربي
 
-> **الإصدار:** `v1.1.0` · [سجل التغييرات](CHANGELOG.md)
+> **الإصدار:** `v1.2.0` · [سجل التغييرات](CHANGELOG.md)
 
-مهارة لوكلاء البرمجة لتنظيف وترتيب بارتشنات `Windows` بأمان — بالإضافة لفحص وتنظيف **الاختصارات الميتة وبواقي البرامج والريجستري الميت بنطاق جراحي آمن** — متوافقة مع `OpenCode` و `Antigravity` و `Claude Code` و `Codex` وأي أداة تدعم `~/.agents/skills/`.
+مهارة لوكلاء البرمجة لتنظيف وترتيب بارتشنات `Windows` بأمان — بالإضافة لفحص وتنظيف **الاختصارات الميتة والفولدرات الفاضية وبواقي البرامج والريجستري الميت بنطاق جراحي آمن** — متوافقة مع `OpenCode` و `Antigravity` و `Claude Code` و `Codex` وأي أداة تدعم `~/.agents/skills/`.
 
 > **المبدأ الأساسي: الترتيب مش حذف.**
 > افحص للقراءة فقط الأول، قسّم النتائج حسب مستوى الأمان، ما تمسحش أي ملف من غير موافقة صريحة، انقل بين البارتشنات بـ `Junctions` عشان المسارات القديمة تفضل شغالة، حدّث متغيرات البيئة لو نقلت أدوات تطوير، وتأكد من سلامة كل حاجة قبل ما تقول "خلصت".
@@ -295,11 +298,14 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.claude\skills\disk-cleanup-organi
 - *"افحص الاختصارات الميتة وبواقي البرامج والريجستري الميت (قراءة فقط الأول)."*
 - *"نظّف بارتشن D ورتّبه بموافقتي الأول."*
 
-### فاحص البواقي الآمن (`v1.1.0` — قراءة فقط)
+### فاحص البواقي والفولدرات الفاضية (`v1.2.0` — قراءة فقط)
 
 ```powershell
 # فحص آمن لا يحذف شيئاً (يستبعد المجلدات المعدّلة في آخر 30 يوم افتراضياً)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1"
+
+# فحص الفولدرات الفاضية على أقراص البيانات أيضاً (بعمق محدد)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1" -EmptyRoots 'D:\,E:\' -EmptyMaxDepth 3
 ```
 
 ---

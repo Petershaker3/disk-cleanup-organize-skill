@@ -5,6 +5,17 @@ All notable changes to **disk-cleanup-organize-skill** will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-19
+
+### Added
+- **Empty folders detection** in `skills/disk-cleanup-organize/scripts/scan-remnants.ps1`:
+  - Bounded read-only scan with `-EmptyRoots` (default: User `Desktop`, `Documents`, `Downloads`), `-EmptyMaxDepth` (default: `3`), and `-TopEmpty` (default: `40`).
+  - Strictly checks `Get-ChildItem -Force` count `0` (including hidden/system files) and skips `ReparsePoint`, `System`, OS folders, and dev internals (`.git`, `node_modules`, `target`, `venv`, `.gradle`, `bin`, `obj`, etc.).
+- **Empty folders section** in `skills/disk-cleanup-organize/references/deep-clean-windows.md` with placeholder-folder warnings and a re-verified safe deletion snippet.
+
+### Changed
+- Bumped `version: 1.2.0` in `SKILL.md` and updated `README.md` (EN / AR) with empty-folder scanning examples.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added
