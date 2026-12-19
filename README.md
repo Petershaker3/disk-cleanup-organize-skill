@@ -1,8 +1,8 @@
 # disk-cleanup-organize-skill
 
-> **English** below · [العربية بالأسفل](#العربية)
+> **Version:** `v1.1.0` · [Changelog](CHANGELOG.md) · **English** below · [العربية بالأسفل](#العربية)
 
-An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Windows partitions** — compatible with **OpenCode**, **Antigravity**, **Claude Code**, **Codex**, and any agent supporting `~/.agents/skills/`.
+An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Windows partitions** — plus optional **dead shortcuts, app leftovers, and surgical registry cleanup** — compatible with **OpenCode**, **Antigravity**, **Claude Code**, **Codex**, and any agent supporting `~/.agents/skills/`.
 
 > **Core principle: organize ≠ delete.**
 > Inspect read-only first, group findings by safety tier, never delete without explicit confirmation, move across partitions with directory junctions so existing paths keep working, update environment variables when relocating dev toolchains, and pass an integrity gate before reporting done.
@@ -29,9 +29,14 @@ An **Agent Skill** for safely **analyzing, cleaning, moving, and organizing Wind
 disk-cleanup-organize-skill/
 ├── skills/
 │   └── disk-cleanup-organize/
-│       └── SKILL.md     # Rules, safety tiers, workflow, and PowerShell reference
+│       ├── SKILL.md                         # Core rules, safety tiers, workflow (v1.1.0)
+│       ├── references/
+│       │   └── deep-clean-windows.md        # Dead shortcuts, leftovers & surgical registry guide
+│       └── scripts/
+│           └── scan-remnants.ps1            # Read-only dry-run scanner (never deletes)
 ├── .gitignore
-├── LICENSE              # MIT
+├── CHANGELOG.md                             # Keep a Changelog history
+├── LICENSE                                  # MIT
 └── README.md
 ```
 
@@ -122,7 +127,18 @@ Once installed, the skill triggers automatically from natural prompts — no sla
 - *"C: only has 3 GB free — analyze it and show me what's safe to clean."*
 - *"Organize E: into clean category folders without breaking any paths."*
 - *"Move my large tool folders from C: to E: using junctions."*
+- *"Scan for dead shortcuts, app leftovers, and stale registry keys (dry-run first)."*
 - *"نظّف بارتشن D ورتّبه من غير ما تمسح حاجة إلا بموافقتي."*
+
+### Deep-clean dry-run scanner (`v1.1.0`)
+
+```powershell
+# Read-only scan (hides folders modified in the last 30 days by default)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1"
+
+# Include recent folders or export JSON
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1" -IncludeRecent -AsJson
+```
 
 ---
 
@@ -162,6 +178,13 @@ Nothing is deleted until you confirm the specific tier or items.
 
 ---
 
+## Versioning & Releases
+
+This project follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) and [Keep a Changelog](https://keepachangelog.com/):
+
+- **Git tags** (`v1.0.0`, `v1.1.0`, ...) are the source of truth, synced with `version` in `SKILL.md`.
+- Full release notes live in [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/Petershaker3/disk-cleanup-organize-skill/releases).
+
 ## License
 
 [MIT](LICENSE)
@@ -173,7 +196,9 @@ Nothing is deleted until you confirm the specific tier or items.
 
 # disk-cleanup-organize-skill — بالعربي
 
-مهارة لوكلاء البرمجة لتنظيف وترتيب بارتشنات `Windows` بأمان — متوافقة مع `OpenCode` و `Antigravity` و `Claude Code` و `Codex` وأي أداة تدعم `~/.agents/skills/`.
+> **الإصدار:** `v1.1.0` · [سجل التغييرات](CHANGELOG.md)
+
+مهارة لوكلاء البرمجة لتنظيف وترتيب بارتشنات `Windows` بأمان — بالإضافة لفحص وتنظيف **الاختصارات الميتة وبواقي البرامج والريجستري الميت بنطاق جراحي آمن** — متوافقة مع `OpenCode` و `Antigravity` و `Claude Code` و `Codex` وأي أداة تدعم `~/.agents/skills/`.
 
 > **المبدأ الأساسي: الترتيب مش حذف.**
 > افحص للقراءة فقط الأول، قسّم النتائج حسب مستوى الأمان، ما تمسحش أي ملف من غير موافقة صريحة، انقل بين البارتشنات بـ `Junctions` عشان المسارات القديمة تفضل شغالة، حدّث متغيرات البيئة لو نقلت أدوات تطوير، وتأكد من سلامة كل حاجة قبل ما تقول "خلصت".
@@ -267,7 +292,24 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.claude\skills\disk-cleanup-organi
 - *"بارتشن C فاضل فيه 3 جيجا بس — افحصه وقولي إيه الآمن يتمسح."*
 - *"رتّب بارتشن E في فولدرات منظمة من غير ما تكسر أي مسار."*
 - *"انقل فولدرات الأدوات الكبيرة من C لـ E بـ Junction."*
+- *"افحص الاختصارات الميتة وبواقي البرامج والريجستري الميت (قراءة فقط الأول)."*
 - *"نظّف بارتشن D ورتّبه بموافقتي الأول."*
+
+### فاحص البواقي الآمن (`v1.1.0` — قراءة فقط)
+
+```powershell
+# فحص آمن لا يحذف شيئاً (يستبعد المجلدات المعدّلة في آخر 30 يوم افتراضياً)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "skills\disk-cleanup-organize\scripts\scan-remnants.ps1"
+```
+
+---
+
+## نظام الإصدارات
+
+يتبع المشروع [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`):
+
+- كل إصدار له `git tag` رسمي (`v1.0.0`, `v1.1.0`, ...) متزامن مع حقل `version` في `SKILL.md`.
+- راجع [CHANGELOG.md](CHANGELOG.md) أو صفحة [GitHub Releases](https://github.com/Petershaker3/disk-cleanup-organize-skill/releases) للتفاصيل.
 
 ---
 
