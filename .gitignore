@@ -1,0 +1,9 @@
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# Logs and temp output
+*.log
+*.csv
+tmp/
